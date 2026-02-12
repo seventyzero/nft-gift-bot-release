@@ -270,6 +270,37 @@ ensure_curl() {
     esac
 }
 
+# ── Install cloudflared ─────────────────────────────────────────────────────
+
+install_cloudflared() {
+    if command -v cloudflared &>/dev/null; then
+        ok "cloudflared уже установлен: $(cloudflared --version 2>/dev/null | head -1)"
+        return
+    fi
+
+    info "Устанавливаю cloudflared..."
+
+    local arch
+    arch=$(uname -m)
+    case "$arch" in
+        x86_64|amd64)   arch="amd64" ;;
+        aarch64|arm64)  arch="arm64" ;;
+        *)
+            warn "Архитектура $arch не поддерживается для cloudflared — HTTPS-туннель будет недоступен"
+            return
+            ;;
+    esac
+
+    local url="https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-${arch}"
+
+    if curl -fsSL "$url" -o /usr/local/bin/cloudflared; then
+        chmod +x /usr/local/bin/cloudflared
+        ok "cloudflared установлен: $(cloudflared --version 2>/dev/null | head -1)"
+    else
+        warn "Не удалось скачать cloudflared — HTTPS-туннель будет недоступен"
+    fi
+}
+
 # ── Detect arch ──────────────────────────────────────────────────────────────
 
 detect_arch() {
@@ -468,6 +499,12 @@ print_summary() {
     echo "  Бинарник:   $INSTALL_DIR/$BINARY_NAME"
     echo "  Конфиг:     $INSTALL_DIR/.env"
     echo "  Удаление:   sudo bash $INSTALL_DIR/uninstall.sh"
+
+    if command -v cloudflared &>/dev/null; then
+        printf "  cloudflared: ${GREEN}установлен${NC} (HTTPS-авторизация)\n"
+    else
+        printf "  cloudflared: ${YELLOW}не найден${NC} (авторизация по HTTP)\n"
+    fi
     echo
     printf "${CYAN}  Управление:${NC}\n"
 
@@ -526,6 +563,7 @@ main() {
 
     detect_distro
     ensure_curl
+    install_cloudflared
 
     local arch
     arch=$(detect_arch)
